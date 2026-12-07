@@ -1,119 +1,100 @@
-# Borning Strava Webhook – Backend Python
+# Strava Webhook API
 
-## Contexte
+**An event-driven backend integration with the Strava API.**
 
-Projet d'embauche Backend Python pour le **Borning Challenge**.  
-Le but est de créer une **intégration avec Strava via un webhook**, afin d’être notifié dès qu’un utilisateur enregistre une activité sur Strava.  
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![OAuth2](https://img.shields.io/badge/Auth-OAuth2-475569)
+![Strava](https://img.shields.io/badge/Strava-API-FC4C02?logo=strava&logoColor=white)
 
-Le projet est développé en **Python** avec **FastAPI** pour exposer les routes HTTP, et **ngrok** est utilisé pour recevoir les notifications Strava en local.  
+Built as a Python backend recruitment challenge, this project explores how to receive activity notifications from Strava, authorise athletes and retrieve activity data through an external API.
 
----
+## Features
 
-## Prérequis
+- Webhook subscription creation, inspection and deletion.
+- Webhook callback verification and event reception.
+- OAuth 2.0 authorisation and access-token refresh.
+- Retrieval of raw events and detailed activity data.
+- In-memory storage for athletes and events.
+- Interactive OpenAPI documentation through FastAPI.
 
-- Python 3.10+
-- FastAPI
-- httpx
-- loguru
-- pydantic
-- uvicorn
-- ngrok (pour exposer le serveur local)
-- Compte Strava et **application Strava** pour récupérer le `CLIENT_ID` et `CLIENT_SECRET`  
+## Event flow
 
----
+```mermaid
+sequenceDiagram
+    participant A as Athlete
+    participant S as Strava
+    participant API as FastAPI
+    participant M as In-memory storage
+    A->>API: Authorise through OAuth
+    API->>S: Exchange authorisation code
+    S-->>API: Access and refresh tokens
+    API->>M: Store athlete
+    A->>S: Record activity
+    S->>API: Webhook event
+    API->>M: Store raw event
+    API-->>S: Acknowledge event
+```
 
-## Installation
+## Project structure
 
-1. Cloner le projet :  
+```text
+app/
+├── models/       # Athlete and event models
+├── routers/      # HTTP endpoints
+├── services/     # Strava integration and business logic
+├── config.py     # Environment configuration
+├── storage.py    # In-memory dictionaries
+└── main.py       # FastAPI entry point
+requirements.txt
+.env.example
+```
+
+## Getting started
+
+Requirements: Python 3.11, a Strava developer application and ngrok (or another suitable HTTPS tunnel).
+
 ```bash
-git clone <votre-repo-url>
+git clone https://github.com/BluesOctopus01/borning-strava-webhook.git
 cd borning-strava-webhook
-```
-2. Créer un environnement virtuel et installer les dépendances :
-```bash
-python -m venv venv
-source venv/bin/activate  # Linux / Mac
-venv\Scripts\activate     # Windows
-pip install -r requirements.txt
-```
-3. Créer un fichier `.env` à la racine du projet avec les variables suivantes :
-```bash
-CLIENT_ID=<votre_client_id_strava>
-CLIENT_SECRET=<votre_client_secret_strava>
-TOKEN_SECRET=<votre_token_de_verification>
-PUBLIC_URL=<url_publique_ngrok>
-APPLICATION_PORT=5000
-STRAVA_BASE_URL=https://www.strava.com/api/v3/push_subscriptions
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
 ```
 
----
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1` and use `Copy-Item .env.example .env`.
 
-## Lancer l’application
-1. Démarrer `ngrok` pour exposer le serveur local :  
-```bash
-ngrok http 5000
-```
-Copiez l’URL publique fournie par ngrok et mettez-la dans la variable *PUBLIC_URL* du .env.
+If dependency installation fails, consult the existing version pins before changing them; installation has not been revalidated for this documentation update.
 
-2. Lancer le serveur `FastAPI` sur le même port que `ngrok`:
-```bash
-uvicorn main:app --reload --port 5000
-```
-3. Accéder à la documentation interactive Swagger :
-```bash
-http://localhost:5000/docs
-```
-4. Utiliser la route `POST /Subscribe/` pour créer la subscription au webhook
-5. Puis accepter les conditions sur :
-```bash
-http://localhost:5000/auth/login
-```
-6. Créer des activités sur l'application Strava !
-
----
-
-## Architecture
-
-## 📂 Structure du projet
+1. Configure your application at [Strava API settings](https://www.strava.com/settings/api).
+2. Run `ngrok http 5000` in a separate terminal.
+3. Set `CLIENT_ID`, `CLIENT_SECRET`, a private `TOKEN_SECRET` and `PUBLIC_URL` (the HTTPS tunnel URL without a trailing slash) in the root `.env`.
+4. Start the server from the repository root:
 
 ```bash
-models/
-├── athlete.py # Modèle Athlete et tokens
-├── strava_event.py # Modèle StravaEvent
-
-routers/
-├── activities_route.py
-├── athlete_route.py
-├── auth_route.py
-├── subscription_route.py
-├── webhook_route.py
-
-services/
-├── activities_service.py
-├── athletes_service.py
-├── auth_service.py
-├── subscription_service.py
-├── token_service.py
-
-config.py # Variables d’environnement
-storage.py # Stockage local temporaire
-main.py # Lancement de l’application FastAPI
+python -m uvicorn --app-dir app main:app --port 5000
 ```
 
----
+Open [Swagger UI](http://localhost:5000/docs). Use `POST /subscribe/` to register the webhook, then open `/auth/login` to authorise an athlete. Record a Strava activity to exercise the integration.
 
-## Fonctionnalités principales
+## Main endpoints
 
-- Gestion des webhooks Strava
-- Authentification OAuth2 Strava pour récupérer les tokens utilisateurs
-- Stockage local des Athletes et events (prêt pour MongoDB ou DB réelle)
-- Possibilité de récupérer les activités brutes et les activités complètes via API Strava
-- Gestion simple des tokens (refresh automatique si expiré)
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | / | Basic health response |
+| GET | /auth/login | Start OAuth |
+| GET | /auth/callback | Handle OAuth redirect |
+| POST | /subscribe/ | Create subscription |
+| GET | /subscribe/ | List subscriptions |
+| DELETE | /subscribe/{sub_id} | Delete subscription |
+| GET | /webhook/ | Verify callback |
+| POST | /webhook/ | Receive event |
 
----
+## Limitations and next steps
 
-### Notes
+This is a local learning prototype, not a production service. Storage is volatile, tokens are not encrypted at rest, and automated tests are not yet present. Before deployment, secure token storage, remove sensitive OAuth logging, review endpoint access controls, validate webhook inputs and add mocked integration tests. Never publish actual credentials or expose this prototype to untrusted users.
 
-- Version *Strava gratuite* limite à 1 utilisateur connecté par application.
-- A terme le token doit être crypter
-- Les tests n'ont pas encore été mis en place avec pylance
+## Author
+
+[Thomas Métens](https://github.com/BluesOctopus01) — junior full-stack developer, backend focus.
